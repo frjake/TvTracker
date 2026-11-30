@@ -4,10 +4,8 @@ import { ActivityItem } from "@/components/ActivityItem";
 import { RecentlyWatched } from "@/components/RecentlyWatched";
 import { Recommendations, RecommendationsSkeleton } from "@/components/Recommendations";
 import { ShowCard, ShowGrid } from "@/components/ShowCard";
-import { UserList } from "@/components/UserList";
 import { feedFor } from "@/lib/activity";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
 import { trendingTv } from "@/lib/tmdb";
 
 async function Trending() {
@@ -30,7 +28,7 @@ async function Trending() {
   );
 }
 
-async function Feed({ userId }: { userId: string }) {
+async function Feed({ userId, username }: { userId: string; username: string }) {
   const items = await feedFor(userId);
   if (items.length > 0) {
     return (
@@ -40,19 +38,16 @@ async function Feed({ userId }: { userId: string }) {
     );
   }
 
-  // Nothing to show yet: suggest some people to follow.
-  const people = await prisma.user.findMany({
-    where: { id: { not: userId } },
-    select: { id: true, username: true, displayName: true, isPrivate: true },
-    orderBy: { createdAt: "desc" },
-    take: 8,
-  });
+  // Nothing to show yet: point to the Following tab, which has a user search.
   return (
-    <div className="card flex flex-col gap-3">
+    <div className="card">
       <p className="text-sm text-muted">
-        Your feed shows what the people you follow are watching, rating and reviewing. Follow someone to get started.
+        Your feed shows what the people you follow are watching, rating and reviewing.{" "}
+        <Link href={`/u/${username}/following`} className="text-accent underline hover:no-underline">
+          Follow someone
+        </Link>{" "}
+        to get started.
       </p>
-      <UserList users={people} emptyText="No other members yet — invite a friend!" />
     </div>
   );
 }
@@ -65,7 +60,7 @@ export default async function HomePage() {
       {user ? (
         <section>
           <h1 className="mb-3 text-lg font-semibold">Your feed</h1>
-          <Feed userId={user.id} />
+          <Feed userId={user.id} username={user.username} />
         </section>
       ) : (
         <section className="card flex flex-col items-start gap-3 py-8">
