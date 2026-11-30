@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AddShowToListMenu } from "@/components/AddShowToListMenu";
 import { CreditsSection } from "@/components/CreditsSection";
 import { MarkShowWatched } from "@/components/MarkShowWatched";
 import { ProgressLabel } from "@/components/ProgressLabel";
+import { RecommendationsSkeleton } from "@/components/Recommendations";
 import { ScoreBadge } from "@/components/ScoreBadge";
+import { ShowRecommendations } from "@/components/ShowRecommendations";
 import { uncachedSeasonTotal } from "@/lib/airing";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureShow } from "@/lib/cache";
@@ -153,6 +156,10 @@ export default async function ShowPage(props: PageProps<"/show/[showId]">) {
       </section>
 
       <CreditsSection credits={credits} seeAllHref={`/show/${show.id}/cast`} />
+
+      <Suspense fallback={<RecommendationsSkeleton />}>
+        <ShowRecommendations showId={show.id} />
+      </Suspense>
     </div>
   );
 }
