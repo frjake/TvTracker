@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type CandidateShow,
   HALF_LIFE_DAYS,
+  SEED_COUNT,
   buildSeeds,
   mergeCandidates,
   ratingFactor,
@@ -56,6 +57,13 @@ describe("buildSeeds", () => {
     expect(buildSeeds(events, new Map(), now, 3).map((s) => s.showId)).toEqual([1, 2, 3]);
   });
 
+  it("uses the top 10 by default, or every show when fewer are available", () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ showId: i + 1, at: daysAgo(i) }));
+    expect(buildSeeds(many, new Map(), now).map((s) => s.showId)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const few = Array.from({ length: 4 }, (_, i) => ({ showId: i + 1, at: daysAgo(i) }));
+    expect(buildSeeds(few, new Map(), now).map((s) => s.showId)).toEqual([1, 2, 3, 4]);
+  });
+
   it("returns nothing for no events", () => {
     expect(buildSeeds([], new Map(), now)).toEqual([]);
   });
@@ -93,5 +101,11 @@ describe("mergeCandidates", () => {
   it("drops excluded shows and respects the limit", () => {
     const out = mergeCandidates([{ seed: seedA, results: [c(1), c(2), c(3), c(4)] }], new Set([2]), 2);
     expect(out.map((r) => r.show.id)).toEqual([1, 3]);
+  });
+});
+
+describe("constants", () => {
+  it("seeds from up to 10 shows", () => {
+    expect(SEED_COUNT).toBe(10);
   });
 });

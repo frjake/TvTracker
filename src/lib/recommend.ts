@@ -5,8 +5,8 @@
 export const HALF_LIFE_DAYS = 30;
 /** A show's weight doubles for every this-many rating points above 50 (halves below). */
 export const RATING_DOUBLING = 50;
-/** How many of the user's recent shows drive the recommendations. */
-export const SEED_COUNT = 6;
+/** How many of the user's heaviest logged shows drive the recommendations (fewer if fewer are logged). */
+export const SEED_COUNT = 10;
 /** How many recommendations to show. */
 export const RESULT_COUNT = 12;
 
