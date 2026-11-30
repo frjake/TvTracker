@@ -6,6 +6,8 @@ import { Recommendations, RecommendationsSkeleton } from "@/components/Recommend
 import { ShowCard, ShowGrid } from "@/components/ShowCard";
 import { feedFor } from "@/lib/activity";
 import { getCurrentUser } from "@/lib/auth";
+import { FOLLOW_STATUS } from "@/lib/constants";
+import { prisma } from "@/lib/db";
 import { trendingTv } from "@/lib/tmdb";
 
 async function Trending() {
@@ -38,16 +40,24 @@ async function Feed({ userId, username }: { userId: string; username: string }) 
     );
   }
 
-  // Nothing to show yet: point to the Following tab, which has a user search.
+  // Nothing to show yet: point to the Following tab, which has a user search. The wording depends
+  // on whether the user follows anyone (accepted follows only — pending requests show nothing).
+  const following = await prisma.follow.count({ where: { followerId: userId, status: FOLLOW_STATUS.ACCEPTED } });
+  const followingHref = `/u/${username}/following`;
+  const linkClass = "text-accent underline hover:no-underline";
   return (
     <div className="card">
-      <p className="text-sm text-muted">
-        Your feed shows what the people you follow are watching, rating and reviewing.{" "}
-        <Link href={`/u/${username}/following`} className="text-accent underline hover:no-underline">
-          Follow someone
-        </Link>{" "}
-        to get started.
-      </p>
+      {following === 0 ? (
+        <p className="text-sm text-muted">
+          Your feed shows what the people you follow are watching, rating and reviewing.{" "}
+          <Link href={followingHref} className={linkClass}>Follow someone</Link> to get started.
+        </p>
+      ) : (
+        <p className="text-sm text-muted">
+          Nobody you follow has logged, rated or reviewed anything yet — their activity will show up here when they do.{" "}
+          <Link href={followingHref} className={linkClass}>Follow more people</Link> to fill your feed.
+        </p>
+      )}
     </div>
   );
 }
