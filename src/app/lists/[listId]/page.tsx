@@ -94,11 +94,12 @@ export default async function ListPage(props: Props) {
           {list.items.map((item, i) => {
             const show = item.episode?.show ?? item.season?.show ?? item.show;
             if (!show) return null;
-            const href = item.episode
+            // The show name always opens the show; the line under it opens the episode or season.
+            const itemHref = item.episode
               ? `/show/${show.id}/season/${item.episode.seasonNumber}/episode/${item.episode.episodeNumber}`
               : item.season
                 ? `/show/${show.id}/season/${item.season.seasonNumber}`
-                : `/show/${show.id}`;
+                : null;
             const label = item.episode
               ? `S${item.episode.seasonNumber}E${item.episode.episodeNumber} · ${item.episode.name}`
               : item.season
@@ -112,8 +113,10 @@ export default async function ListPage(props: Props) {
                   {thumb ? <Image src={thumb} alt="" width={92} height={138} className="rounded" /> : <div className="aspect-[2/3] rounded bg-background" />}
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
-                  <Link href={href} className="font-medium hover:underline">{show.name}</Link>
-                  <p className="text-muted">{label}</p>
+                  <Link href={`/show/${show.id}`} className="font-medium hover:underline">{show.name}</Link>
+                  <p className="text-muted">
+                    {itemHref ? <Link href={itemHref} className="hover:text-foreground hover:underline">{label}</Link> : label}
+                  </p>
                 </div>
                 {viewer && (() => {
                   const pr = progressOf(item);
