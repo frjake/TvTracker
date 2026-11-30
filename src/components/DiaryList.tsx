@@ -38,7 +38,7 @@ export function DiaryList({ entries, canEdit }: { entries: DiaryEntry[]; canEdit
   return (
     <div className="flex flex-col gap-6">
       {groups.map((g) => (
-        <section key={g.key}>
+        <section key={g.key} id={`day-${g.key}`} className="scroll-mt-4">
           <h3 className="mb-2 text-sm font-semibold text-muted" aria-label={`${formatDateLong(g.date)}, ${g.entries.length} episode${g.entries.length === 1 ? "" : "s"} logged`}>
             {formatDateLong(g.date)} - {g.entries.length} episode{g.entries.length === 1 ? "" : "s"}
           </h3>
