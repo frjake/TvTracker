@@ -9,6 +9,7 @@ import { airedEpisodes } from "@/lib/airing";
 import { dateKey, dayBounds, endOfDayTimestamp, isDateString, todayString } from "@/lib/dates";
 import { ensureSeason } from "@/lib/cache";
 import { prisma } from "@/lib/db";
+import { standingUpdatesForEdit } from "@/lib/log-edits";
 import { resolveShowSeasons, resolveTarget } from "@/lib/targets";
 
 export type ActionState = { error?: string; ok?: boolean } | undefined;
@@ -218,9 +219,9 @@ export async function logSeason(_prev: ActionState, formData: FormData): Promise
 }
 
 /**
- * Edits a diary entry's date, rating, review text and rewatch flag. A rating/review left on
- * the entry also updates the standing one (same rule as creating an entry); clearing them
- * from the entry leaves the standing rating/review untouched. A changed date makes the entry
+ * Edits a diary entry's date, rating, review text and rewatch flag. A rating or review the user
+ * changes here also updates the standing one; unchanged or cleared ones leave it untouched
+ * (see standingUpdatesForEdit). A changed date makes the entry
  * the last one of its new day; an unchanged date keeps the original timestamp.
  */
 export async function updateLogEntry(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -248,19 +249,22 @@ export async function updateLogEntry(_prev: ActionState, formData: FormData): Pr
     },
   });
 
+  // Only fields the user actually changed carry over to the episode's rating/review, so
+  // re-saving an old entry can't overwrite a newer rating or review with its stale copy.
   const episodeId = entry.episodeId;
-  if (rating != null) {
+  const carry = standingUpdatesForEdit(entry, { rating: rating ?? null, reviewText: reviewText || null });
+  if (carry.rating != null) {
     await prisma.rating.upsert({
       where: { userId_episodeId: { userId: user.id, episodeId } },
-      create: { userId: user.id, episodeId, value: rating },
-      update: { value: rating },
+      create: { userId: user.id, episodeId, value: carry.rating },
+      update: { value: carry.rating },
     });
   }
-  if (reviewText) {
+  if (carry.reviewText) {
     await prisma.review.upsert({
       where: { userId_episodeId: { userId: user.id, episodeId } },
-      create: { userId: user.id, episodeId, body: reviewText, containsSpoilers },
-      update: { body: reviewText, containsSpoilers },
+      create: { userId: user.id, episodeId, body: carry.reviewText, containsSpoilers },
+      update: { body: carry.reviewText, containsSpoilers },
     });
   }
   refresh();
