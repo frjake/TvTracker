@@ -2,7 +2,14 @@
 // unit-tested in tests/recommend.test.ts). Tuning constants live here.
 
 /** Age at which a watch counts half as much as one from today. */
-export const HALF_LIFE_DAYS = 30;
+export const HALF_LIFE_DAYS = 14;
+/**
+ * Long shows would win on episode volume alone, so a show's summed recency is divided by
+ * min(episodes, LENGTH_CAP) ^ LENGTH_POWER. The cap stops very long shows (a 187-episode
+ * sitcom you're watching now) being penalised more than a two-season one.
+ */
+export const LENGTH_CAP = 26;
+export const LENGTH_POWER = 0.75;
 /** A show's weight doubles for every this-many rating points above 50 (halves below). */
 export const RATING_DOUBLING = 50;
 /** How many of the user's heaviest logged shows drive the recommendations (fewer if fewer are logged). */
@@ -47,20 +54,40 @@ export function ratingFactor(score: number | null | undefined): number {
   return score == null ? 1 : 2 ** ((score - 50) / RATING_DOUBLING);
 }
 
+/** 1 / min(episodes, LENGTH_CAP)^LENGTH_POWER: 1 → ×1, 8 → ×0.21, 26 or more → ×0.087. */
+export function lengthFactor(episodes: number): number {
+  return 1 / Math.min(LENGTH_CAP, Math.max(1, episodes)) ** LENGTH_POWER;
+}
+
+export interface SeedOptions {
+  /** How many seeds to return (default SEED_COUNT). */
+  limit?: number;
+  /** Episode count per show (TMDB's aired regular episodes). Missing → the show's log count. */
+  episodeCounts?: Map<number, number | null>;
+}
+
 /**
- * Sums recency-weighted watch events per show, scales by the user's rating of the show,
- * and returns the heaviest `limit` shows.
+ * Per show: summed recency of its log entries × length factor × the user's rating factor.
+ * Returns the heaviest `limit` shows.
  */
 export function buildSeeds(
   events: WatchEvent[],
   ratings: Map<number, number | null>,
   now: Date,
-  limit = SEED_COUNT,
+  { limit = SEED_COUNT, episodeCounts = new Map() }: SeedOptions = {},
 ): Seed[] {
-  const totals = new Map<number, number>();
-  for (const e of events) totals.set(e.showId, (totals.get(e.showId) ?? 0) + recencyWeight(e.at, now));
+  const totals = new Map<number, { recency: number; logs: number }>();
+  for (const e of events) {
+    const t = totals.get(e.showId) ?? { recency: 0, logs: 0 };
+    t.recency += recencyWeight(e.at, now);
+    t.logs += 1;
+    totals.set(e.showId, t);
+  }
   return [...totals.entries()]
-    .map(([showId, w]) => ({ showId, weight: w * ratingFactor(ratings.get(showId)) }))
+    .map(([showId, t]) => ({
+      showId,
+      weight: t.recency * lengthFactor(episodeCounts.get(showId) ?? t.logs) * ratingFactor(ratings.get(showId)),
+    }))
     .filter((s) => s.weight > 0)
     .sort((a, b) => b.weight - a.weight || a.showId - b.showId)
     .slice(0, limit);

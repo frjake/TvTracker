@@ -25,8 +25,9 @@ they're watching. TV metadata comes from [TMDB](https://www.themoviedb.org/).
   are hidden by default (toggleable). "Find their episodes" scans a show's episode credits so
   the person's individual episodes appear too.
 - **Recommended for you** – the signed-in home page suggests shows based on what you've
-  logged recently: each logged show is weighted by recency (30-day half-life) and by your
-  rating (doubling every 50 points), TMDB's recommendations for the top ten are merged, and
+  logged recently: each logged show is weighted by recency (14-day half-life), by length (÷
+  min(episodes, 26)^0.75, so a long binge doesn't swamp a miniseries) and by your rating
+  (doubling every 50 points), TMDB's recommendations for the top ten are merged, and
   anything you've logged, marked watched or put on a list is excluded. Marking episodes
   watched without logging them adds no weight. Each poster says which show it's "because" of.
 - **Export your data** – Settings → "Download account data" gives a Letterboxd-style .zip of

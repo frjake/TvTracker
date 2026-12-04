@@ -42,7 +42,8 @@ src/lib/profile.ts    loadProfile(username): owner + viewer + followState + canV
 src/lib/reviews.ts    visibleReviewsFor(target, viewerId)
 src/lib/credits.ts    ensureShowCredits / ensureSeasonCredits / ensureEpisodeCredits (TMDB → Credit rows, replaced per scope),
                       ensurePerson, ensurePersonFilmography (PersonTvCredit), scanShow/SeasonEpisodeCredits (batched)
-src/lib/recommend.ts  PURE: recencyWeight, ratingFactor, buildSeeds, mergeCandidates + tuning constants (HALF_LIFE_DAYS…)
+src/lib/recommend.ts  PURE: recencyWeight, lengthFactor, ratingFactor, buildSeeds, mergeCandidates + tuning constants
+                      (HALF_LIFE_DAYS=14, LENGTH_CAP=26, LENGTH_POWER=0.75, RATING_DOUBLING, SEED_COUNT=10)
 src/lib/recommendations.ts recommendationsFor(userId): log entries → up to 10 seeds → TMDB /recommendations → merge; excludes logged + marked + listed (marks add no weight)
 src/lib/csv.ts        PURE: csvField/toCsv/parseCsv (RFC 4180, CRLF), fileSafeName, uniqueNames
 src/lib/import-parse.ts PURE: export CSVs → typed rows + row problems; normalizeZipPath
@@ -99,7 +100,7 @@ Routes: `/`, `/search` (Shows/People tabs via `?tab=`), `/show/[showId]`, `/show
     column headers (`SortableTh`; new column → asc, same column → flip); the filter bar carries
     the current sort as hidden inputs. Rows are grouped per show / per episode (roles merged).
 12. **Recommendations** are computed per request (no table): seeds = recency-decayed diary
-    entries (not watched marks) × exponential rating factor, top `SEED_COUNT` (10); TMDB lists cached 24 h via fetch. Tune in
+    entries (not watched marks) × capped length factor × exponential rating factor, top `SEED_COUNT` (10); TMDB lists cached 24 h via fetch. Tune in
     `recommend.ts` constants only. Section hides itself on error or with no watches.
 13. **Import** merges, never overwrites: diary duplicate = same episode + same date (counted, so
     re-importing adds nothing); existing ratings/reviews win; lists match by name and get missing

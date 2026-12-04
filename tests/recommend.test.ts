@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   type CandidateShow,
   HALF_LIFE_DAYS,
+  LENGTH_CAP,
   SEED_COUNT,
   buildSeeds,
+  lengthFactor,
   mergeCandidates,
   ratingFactor,
   recencyWeight,
@@ -34,28 +36,59 @@ describe("ratingFactor", () => {
   });
 });
 
+describe("lengthFactor", () => {
+  it("shrinks long shows up to the cap", () => {
+    expect(lengthFactor(1)).toBe(1);
+    expect(lengthFactor(8)).toBeCloseTo(8 ** -0.75);
+    expect(lengthFactor(LENGTH_CAP)).toBeCloseTo(LENGTH_CAP ** -0.75);
+    expect(lengthFactor(500)).toBe(lengthFactor(LENGTH_CAP)); // capped
+    expect(lengthFactor(0)).toBe(1);
+  });
+});
+
 describe("buildSeeds", () => {
-  it("favours recent volume and scales by rating", () => {
+  it("weights recency, length and rating together", () => {
     const events = [
-      // show 1: three episodes this week
+      // show 1: three episodes this week, 10-episode show
       { showId: 1, at: daysAgo(1) },
       { showId: 1, at: daysAgo(2) },
       { showId: 1, at: daysAgo(3) },
-      // show 2: ten episodes three months ago
+      // show 2: ten episodes three months ago, 10-episode show
       ...Array.from({ length: 10 }, () => ({ showId: 2, at: daysAgo(90) })),
-      // show 3: one episode today, loved
+      // show 3: a one-off watched today, loved
       { showId: 3, at: daysAgo(0) },
     ];
-    const seeds = buildSeeds(events, new Map([[3, 100]]), now);
-    expect(seeds.map((s) => s.showId)).toEqual([1, 3, 2]);
-    expect(seeds[0].weight).toBeGreaterThan(2.5);
-    expect(seeds[1].weight).toBeCloseTo(2); // 1 × ratingFactor(100)
-    expect(seeds[2].weight).toBeCloseTo(10 * 0.125, 3);
+    const seeds = buildSeeds(events, new Map([[3, 100]]), now, { episodeCounts: new Map([[1, 10], [2, 10], [3, 1]]) });
+    expect(seeds.map((s) => s.showId)).toEqual([3, 1, 2]);
+    expect(seeds[0].weight).toBeCloseTo(2); // 1 × length 1 × rating 2
+    expect(seeds[2].weight).toBeCloseTo((10 * 0.5 ** (90 / HALF_LIFE_DAYS)) / 10 ** 0.75, 6);
+  });
+
+  it("a recently finished miniseries beats an older binge of a long show", () => {
+    const events = [
+      ...Array.from({ length: 6 }, (_, i) => ({ showId: 1, at: daysAgo(1 + i / 10) })), // 6-episode miniseries, yesterday
+      // 133-episode show binged over a month that ended a month ago (the Clone Wars case)
+      ...Array.from({ length: 130 }, (_, i) => ({ showId: 2, at: daysAgo(30 + (i * 30) / 130) })),
+    ];
+    const seeds = buildSeeds(events, new Map(), now, { episodeCounts: new Map([[1, 6], [2, 133]]) });
+    expect(seeds.map((s) => s.showId)).toEqual([1, 2]);
+  });
+
+  it("caps the length penalty so very long shows aren't punished more than a 26-episode one", () => {
+    const today = Array.from({ length: 5 }, () => ({ at: daysAgo(0) }));
+    const events = [...today.map((e) => ({ ...e, showId: 1 })), ...today.map((e) => ({ ...e, showId: 2 }))];
+    const [a, b] = buildSeeds(events, new Map(), now, { episodeCounts: new Map([[1, 26], [2, 500]]) });
+    expect(a.weight).toBeCloseTo(b.weight);
+  });
+
+  it("falls back to the show's log count when its length is unknown", () => {
+    const events = Array.from({ length: 4 }, () => ({ showId: 7, at: daysAgo(0) }));
+    expect(buildSeeds(events, new Map(), now)[0].weight).toBeCloseTo(4 * lengthFactor(4));
   });
 
   it("caps the number of seeds", () => {
     const events = Array.from({ length: 10 }, (_, i) => ({ showId: i + 1, at: daysAgo(i) }));
-    expect(buildSeeds(events, new Map(), now, 3).map((s) => s.showId)).toEqual([1, 2, 3]);
+    expect(buildSeeds(events, new Map(), now, { limit: 3 }).map((s) => s.showId)).toEqual([1, 2, 3]);
   });
 
   it("uses the top 10 by default, or every show when fewer are available", () => {

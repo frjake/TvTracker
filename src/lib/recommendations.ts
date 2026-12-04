@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "./db";
-import { type Recommendation, type WatchEvent, buildSeeds, mergeCandidates, ratingFactor, summarizeSeeds } from "./recommend";
+import { type Recommendation, type WatchEvent, buildSeeds, lengthFactor, mergeCandidates, ratingFactor, summarizeSeeds } from "./recommend";
 import { userShowAveragesFor } from "./scores";
 import { getShowRecommendations } from "./tmdb";
 
@@ -22,9 +22,14 @@ async function loadSeedInputs(userId: string) {
   // Only diary entries count toward a show's weight.
   const events: WatchEvent[] = logs.map((l) => ({ showId: l.episode.showId, at: l.watchedAt }));
   const loggedShowIds = [...new Set(events.map((e) => e.showId))];
-  const averages = await userShowAveragesFor(userId, loggedShowIds);
+  const [averages, shows] = await Promise.all([
+    userShowAveragesFor(userId, loggedShowIds),
+    prisma.show.findMany({ where: { id: { in: loggedShowIds } }, select: { id: true, numberOfEpisodes: true } }),
+  ]);
   const ratings = new Map(loggedShowIds.map((id) => [id, averages.get(id)?.average ?? null]));
-  return { events, loggedShowIds, ratings };
+  // TMDB's aired regular-episode count; buildSeeds falls back to the log count when unknown.
+  const episodeCounts = new Map(shows.map((s) => [s.id, s.numberOfEpisodes]));
+  return { events, loggedShowIds, ratings, episodeCounts };
 }
 
 export interface SeedDetail {
@@ -34,6 +39,9 @@ export interface SeedDetail {
   weight: number;
   /** Log entries that fed the weight. */
   logCount: number;
+  /** Episode count used for the length factor (TMDB's, else the log count). */
+  episodes: number;
+  lengthFactor: number;
   lastLogged: Date;
   /** Mean of the user's episode ratings for the show, or null. */
   rating: number | null;
@@ -42,8 +50,8 @@ export interface SeedDetail {
 
 /** The shows currently driving the user's recommendations, heaviest first (for Dev stats). */
 export async function seedDetailsFor(userId: string): Promise<SeedDetail[]> {
-  const { events, ratings } = await loadSeedInputs(userId);
-  const seeds = buildSeeds(events, ratings, new Date());
+  const { events, ratings, episodeCounts } = await loadSeedInputs(userId);
+  const seeds = buildSeeds(events, ratings, new Date(), { episodeCounts });
   if (seeds.length === 0) return [];
   const shows = await prisma.show.findMany({ where: { id: { in: seeds.map((s) => s.showId) } }, select: { id: true, name: true, posterPath: true } });
   const summary = summarizeSeeds(events, seeds);
@@ -57,6 +65,8 @@ export async function seedDetailsFor(userId: string): Promise<SeedDetail[]> {
       posterPath: byId.get(seed.showId)?.posterPath ?? null,
       weight: seed.weight,
       logCount: sum.logCount,
+      episodes: episodeCounts.get(seed.showId) ?? sum.logCount,
+      lengthFactor: lengthFactor(episodeCounts.get(seed.showId) ?? sum.logCount),
       lastLogged: sum.lastLogged,
       rating,
       ratingFactor: ratingFactor(rating),
@@ -71,7 +81,7 @@ export async function seedDetailsFor(userId: string): Promise<SeedDetail[]> {
  * responses are cached for a day and shared across users.
  */
 export async function recommendationsFor(userId: string): Promise<RecommendationSet> {
-  const [{ events, loggedShowIds, ratings }, marks, listItems] = await Promise.all([
+  const [{ events, loggedShowIds, ratings, episodeCounts }, marks, listItems] = await Promise.all([
     loadSeedInputs(userId),
     // Watched marks only keep a show out of the results; they add no weight.
     prisma.watchedMark.findMany({ where: { userId }, select: { episode: { select: { showId: true } } } }),
@@ -82,7 +92,7 @@ export async function recommendationsFor(userId: string): Promise<Recommendation
   ]);
 
   if (events.length === 0) return { items: [], seedNames: new Map() };
-  const seeds = buildSeeds(events, ratings, new Date());
+  const seeds = buildSeeds(events, ratings, new Date(), { episodeCounts });
   if (seeds.length === 0) return { items: [], seedNames: new Map() };
 
   // Never recommend something already logged, marked watched, or on one of the user's lists.

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
-import { HALF_LIFE_DAYS, RATING_DOUBLING, SEED_COUNT } from "@/lib/recommend";
+import { HALF_LIFE_DAYS, LENGTH_CAP, LENGTH_POWER, RATING_DOUBLING, SEED_COUNT } from "@/lib/recommend";
 import { seedDetailsFor } from "@/lib/recommendations";
 import { imageUrl } from "@/lib/tmdb";
 
@@ -26,8 +26,8 @@ export default async function DevStatsPage() {
         <h2 className="font-semibold">Recommendation seeds</h2>
         <p className="text-sm text-muted">
           The {SEED_COUNT} heaviest logged shows drive “Recommended for you” (fewer if fewer are logged). Weight = the sum over a
-          show&apos;s log entries of 0.5<sup>days ago ÷ {HALF_LIFE_DAYS}</sup>, × 2<sup>(your rating − 50) ÷ {RATING_DOUBLING}</sup>.
-          Watched marks add no weight.
+          show&apos;s log entries of 0.5<sup>days ago ÷ {HALF_LIFE_DAYS}</sup>, ÷ min(episodes, {LENGTH_CAP})<sup>{LENGTH_POWER}</sup>,
+          × 2<sup>(your rating − 50) ÷ {RATING_DOUBLING}</sup>. Watched marks add no weight.
         </p>
 
         {seeds.length === 0 ? (
@@ -41,6 +41,8 @@ export default async function DevStatsPage() {
                   <th className="px-3 py-2">Show</th>
                   <th className="px-3 py-2 text-right">Weight</th>
                   <th className="px-3 py-2 text-right">Log entries</th>
+                  <th className="px-3 py-2 text-right">Episodes</th>
+                  <th className="px-3 py-2 text-right">Length factor</th>
                   <th className="px-3 py-2">Last logged</th>
                   <th className="px-3 py-2 text-right">Your rating</th>
                   <th className="px-3 py-2 text-right">Multiplier</th>
@@ -60,8 +62,10 @@ export default async function DevStatsPage() {
                           {s.name}
                         </Link>
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{s.weight.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{s.weight.toFixed(3)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{s.logCount}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{s.episodes}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-muted">×{s.lengthFactor.toFixed(3)}</td>
                       <td className="px-3 py-2 text-muted">{formatDate(s.lastLogged)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{s.rating != null ? `${Math.round(s.rating)}%` : "—"}</td>
                       <td className="px-3 py-2 text-right tabular-nums text-muted">×{s.ratingFactor.toFixed(2)}</td>
