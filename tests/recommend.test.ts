@@ -7,6 +7,7 @@ import {
   mergeCandidates,
   ratingFactor,
   recencyWeight,
+  summarizeSeeds,
 } from "@/lib/recommend";
 
 const now = new Date(2026, 8, 16, 12, 0, 0);
@@ -107,5 +108,20 @@ describe("mergeCandidates", () => {
 describe("constants", () => {
   it("seeds from up to 10 shows", () => {
     expect(SEED_COUNT).toBe(10);
+  });
+});
+
+describe("summarizeSeeds", () => {
+  it("counts each seed's log entries and finds its latest one", () => {
+    const events = [
+      { showId: 1, at: daysAgo(5) },
+      { showId: 1, at: daysAgo(1) },
+      { showId: 2, at: daysAgo(40) },
+      { showId: 3, at: daysAgo(2) }, // not a seed
+    ];
+    const out = summarizeSeeds(events, [{ showId: 1, weight: 2 }, { showId: 2, weight: 0.4 }]);
+    expect(out.get(1)).toEqual({ logCount: 2, lastLogged: daysAgo(1) });
+    expect(out.get(2)).toEqual({ logCount: 1, lastLogged: daysAgo(40) });
+    expect(out.has(3)).toBe(false);
   });
 });

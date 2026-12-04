@@ -28,6 +28,11 @@ export default async function SettingsPage() {
         </p>
         <Link href="/settings/import" className="btn-secondary self-start">Import from a file…</Link>
       </section>
+      <section className="card flex flex-col gap-3">
+        <h2 className="font-semibold">Dev stats</h2>
+        <p className="text-sm text-muted">Behind-the-scenes numbers for your account, such as the shows driving your recommendations.</p>
+        <Link href="/settings/dev-stats" className="btn-secondary self-start">See Dev Stats</Link>
+      </section>
     </div>
   );
 }

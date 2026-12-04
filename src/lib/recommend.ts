@@ -66,6 +66,22 @@ export function buildSeeds(
     .slice(0, limit);
 }
 
+/** Per seed: how many log entries fed its weight and when it was last logged. */
+export function summarizeSeeds(events: WatchEvent[], seeds: Seed[]): Map<number, { logCount: number; lastLogged: Date }> {
+  const wanted = new Set(seeds.map((s) => s.showId));
+  const out = new Map<number, { logCount: number; lastLogged: Date }>();
+  for (const e of events) {
+    if (!wanted.has(e.showId)) continue;
+    const cur = out.get(e.showId);
+    if (!cur) out.set(e.showId, { logCount: 1, lastLogged: e.at });
+    else {
+      cur.logCount += 1;
+      if (e.at > cur.lastLogged) cur.lastLogged = e.at;
+    }
+  }
+  return out;
+}
+
 /**
  * Merges each seed's recommendation list: a candidate scores Σ seedWeight / (rank + 1), so a
  * show several recent favourites point at rises. Excluded ids are dropped; ties break by name.
